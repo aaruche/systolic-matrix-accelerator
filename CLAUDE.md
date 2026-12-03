@@ -45,12 +45,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - A is forwarded right and B down through registers.
   - Registered 16-bit signed product with a product-valid bit feeds a 32-bit accumulator. `C` = the live accumulator (no separate result register).
   - Priority: `rst_n` > `accum_clr` > `pe_valid`. Forwarding registers hold during clear; this is safe only because PE_Top also clears the downstream valids.
+  - Completion token (Claude, for SPEC COMP-5): `pe_last` rides with the final pair through `last_reg` (product stage) and `acc_last_reg` (accumulate stage); `acc_last` pulses after the final add.
 - `src/PE_Top.v`: the 2x2 grid plus the issue controller in one module (roadmap Stage 5 plus part of Stage 6).
   - Controller: latches `K` on `start`, counts accepted pairs, drives `v00`.
   - Valid delay chain: `v00` → `valid_delay_1` (`v01` = `v10`) → `valid_delay_2` (`v11`).
   - Valid skew is internal; data skew is external. `A_row1`/`B_col1` must arrive one cycle after `A_row0`/`B_col0`.
   - Timing: `start` sampled at edge S → PE00 valid S+1..S+K → all `C` final after S+K+3.
-  - Undefined today: K=0 (silent no-op), start while busy, when results count as "done".
+  - `job_done` (output): one-cycle pulse after edge S+K+3, from PE11's `acc_last`; C00..C11 are final while it is high. Token runs `last00` → `last_delay_1/2` → PE11. Reset/clear kill it; K=0 never produces it.
+  - Undefined at this level: K=0 (silent no-op), start while busy. The controller + command layer handle these (SPEC CMD-START, COMP).
 - `tb/`:
   - Testbenches drive inputs on negedge.
   - `PE_sva.sv` and `PE_Top_sva.sv` are include fragments [no module wrapper; they use `dut.*` hierarchical paths and the TB's localparams]. They must be `` `include ``d inside the TB module.

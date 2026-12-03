@@ -23,6 +23,25 @@
  *
  * d1 = valid_delay_1
  * d2 = valid_delay_2
+ *
+ * ----------------------------------------------------------------
+ * COMPLETION TOKEN (SPEC COMP-5), same K=2 job
+ * ----------------------------------------------------------------
+ * last00 = v00 on the job's final pair (count == active_K-1).
+ * It rides last_delay_1/2 next to valid_delay_1/2, then PE11's
+ * product and accumulate stages (PE.last_reg, PE.acc_last_reg).
+ *
+ * Edge  last00  last_d1  last_d2  PE11.last_reg  job_done(after edge)
+ * E2      1       -        -          -              0
+ * E3      0       1        -          -              0
+ * E4      0       0        1          -              0
+ * E5      0       0        0          1              1   <- C final
+ * E6      0       0        0          0              0
+ *
+ * In general: start sampled at edge S -> job_done is high for one
+ * cycle after edge S+K+3, and C00..C11 are final while it is high.
+ * Reset and accum_clr kill the token at every stage, so an aborted
+ * job never produces job_done. K = 0 never produces job_done.
 
 
 
@@ -46,7 +65,11 @@ module PE_Top #(
     output wire signed [31:0]       C00,
     output wire signed [31:0]       C01,
     output wire signed [31:0]       C10,
-    output wire signed [31:0]       C11
+    output wire signed [31:0]       C11,
+
+    // One-cycle pulse: the final product of the job has been
+    // accumulated in every PE; C00..C11 are final while this is high.
+    output wire                     job_done
 );
 
 
@@ -75,6 +98,8 @@ module PE_Top #(
     reg [K_WIDTH-1:0]         active_K;
     reg                       valid_delay_1;
     reg                       valid_delay_2;
+    reg                       last_delay_1;                 // token, aligned with valid_delay_1
+    reg                       last_delay_2;                 // token, aligned with valid_delay_2
 
 
     // Local PE-valid signals
@@ -94,6 +119,14 @@ module PE_Top #(
     // PE11 is two forwarding clocks away from PE00.
     assign v11 = valid_delay_2;
 
+    // Completion token: marks the final pair accepted by PE00.
+    wire last00 = v00 && (accepted_count == (active_K - 1'b1));
+
+    // Token outputs of PE00/01/10 are not needed: PE11 finishes last.
+    wire unused_last_PE00;
+    wire unused_last_PE01;
+    wire unused_last_PE10;
+
 
     always @(posedge clk) begin
         if (!rst_n) begin
@@ -103,6 +136,8 @@ module PE_Top #(
             active_K       <= {K_WIDTH{1'b0}};
             valid_delay_1  <= 1'b0;
             valid_delay_2  <= 1'b0;
+            last_delay_1   <= 1'b0;
+            last_delay_2   <= 1'b0;
         end
 
         else if (accum_clr) begin
@@ -112,12 +147,16 @@ module PE_Top #(
             active_K       <= {K_WIDTH{1'b0}};
             valid_delay_1  <= 1'b0;
             valid_delay_2  <= 1'b0;
+            last_delay_1   <= 1'b0;
+            last_delay_2   <= 1'b0;
         end
 
         else begin
             // PE_validity moves at every clk edge 
             valid_delay_1 <= v00;
             valid_delay_2 <= valid_delay_1;
+            last_delay_1  <= last00;
+            last_delay_2  <= last_delay_1;
 
 
             // Start/issue-state control
@@ -172,7 +211,10 @@ module PE_Top #(
         .accum_clr  (accum_clr),
 
         .A_forw_op  (A_PE00_to_PE01),
-        .B_forw_op  (B_PE00_to_PE10)
+        .B_forw_op  (B_PE00_to_PE10),
+
+        .pe_last    (last00),
+        .acc_last   (unused_last_PE00)
     );
 
 
@@ -188,7 +230,10 @@ module PE_Top #(
         .accum_clr  (accum_clr),
 
         .A_forw_op  (unused_A_PE01),
-        .B_forw_op  (B_PE01_to_PE11)
+        .B_forw_op  (B_PE01_to_PE11),
+
+        .pe_last    (last_delay_1),
+        .acc_last   (unused_last_PE01)
     );
 
 
@@ -204,7 +249,10 @@ module PE_Top #(
         .accum_clr  (accum_clr),
 
         .A_forw_op  (A_PE10_to_PE11),
-        .B_forw_op  (unused_B_PE10)
+        .B_forw_op  (unused_B_PE10),
+
+        .pe_last    (last_delay_1),
+        .acc_last   (unused_last_PE10)
     );
 
 
@@ -220,7 +268,10 @@ module PE_Top #(
         .accum_clr  (accum_clr),
 
         .A_forw_op  (unused_A_PE11),
-        .B_forw_op  (unused_B_PE11)
+        .B_forw_op  (unused_B_PE11),
+
+        .pe_last    (last_delay_2),
+        .acc_last   (job_done)
     );
 
 endmodule

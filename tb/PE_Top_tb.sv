@@ -42,7 +42,8 @@ module PE_Top_tb;
         .C00       (C00),
         .C01       (C01),
         .C10       (C10),
-        .C11       (C11)
+        .C11       (C11),
+        .job_done  ()               // completion token not checked here
     );
 
     initial clk = 1'b0;

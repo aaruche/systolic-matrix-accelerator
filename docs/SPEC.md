@@ -1,8 +1,9 @@
 # MiniMat v1 specification
 
-Status: draft 1 (2026-11-12), written by Claude for review.
-- Source: `Doc/minimat_project_overview.pdf` (pp. 4, 6-7, 9-10, 12) plus the existing `src/PE.v` / `src/PE_Top.v`.
-- **[PICK]** marks a decision the PDF leaves open; Claude chose it. Challenge any of them.
+Status: **v1 frozen** (2026-12-03). The user delegated the review; every [PICK] is accepted as written.
+- Source: `Doc/minimat_project_overview.pdf` (pp. 4, 6-7, 9-10, 12) plus `src/PE.v` / `src/PE_Top.v`.
+- **[PICK]** marks a decision the PDF leaves open, made by Claude. All are now binding.
+- Changes after freeze: only by a spec bug report (`docs/bugs/`), with the rule ID and a changelog line below.
 - Every rule has an ID (e.g. `CMD-5`). The vPlan traces to these IDs.
 
 ---
@@ -225,7 +226,13 @@ Exact port names live in each block's header; these are the contracts:
   - `frame_end` is a 1-clk pulse after `cs_n` rises, with `partial` = 1 if the frame ended mid-byte.
   - **[PICK]** command_ctrl must present the next `tx_byte` within 2 clk after `rx_valid`; spi_slave loads it before the next byte starts. Before the first `rx_valid` of a frame, `tx_byte` = 0x00.
 
-## 9. Open items to decide in review
+## 9. Decisions closed at freeze
 
-- Any **[PICK]** above you disagree with.
-- Whether result registers stay, or the accumulators are read directly. This is an area trade-off; decide when Tiny Tapeout sizing is known (Phase 5).
+- All [PICK]s accepted.
+- Result registers stay (COMP-4, COMP-9). Revisit only if Tiny Tapeout sizing forces it (Phase 5); that would be a spec change.
+- `L_CTRL` (COMP-8) is fixed by the controller design. The controller header must state it; the vPlan checks it as a number.
+
+## 10. Changelog
+
+- 2026-11-12: draft 1.
+- 2026-12-03: frozen as v1; `job_done` completion token added to `PE_Top` (implements COMP-5).
