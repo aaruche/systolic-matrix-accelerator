@@ -26,7 +26,9 @@ module PE_tb;
         .C          (C),
         .accum_clr  (accum_clr),
         .A_forw_op  (A_forw_op),
-        .B_forw_op  (B_forw_op)
+        .B_forw_op  (B_forw_op),
+        .pe_last    (1'b0),         // completion token not used in this test
+        .acc_last   ()
     );
 
     // 10 ns clock period
